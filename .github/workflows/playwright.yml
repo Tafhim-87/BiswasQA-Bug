@@ -406,7 +406,7 @@ jobs:
     
     steps:
       - name: 🐛 Create issue on failure
-        uses: dacbd/create-issue-action@v1
+        uses: dacbd/create-issue-action@v2
         with:
           token: ${{ github.token }}
           title: '🚨 Daily Scheduled Tests Failed - ${{ github.run_id }}'
