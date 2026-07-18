@@ -1,0 +1,53 @@
+
+name: Nightly Full Test Suite
+
+on:
+  schedule:
+    # Run at 2:00 AM daily
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  full-test:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      
+      - name: 📦 Install dependencies
+        run: npm ci
+      
+      - name: 🎭 Install all Playwright browsers
+        run: npx playwright install --with-deps
+      
+      - name: 🧪 Run all tests with retries
+        run: npx playwright test --retries=2
+        env:
+          CI: 'true'
+          DEBUG: 'pw:api'
+      
+      - name: 📤 Upload full test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-test-report
+          path: |
+            playwright-report/
+            test-results/
+            test-results.json
+          retention-days: 60
+      
+      - name: 📊 Generate test summary
+        run: |
+          echo "## 🌙 Nightly Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "| Status | Count |" >> $GITHUB_STEP_SUMMARY
+          echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| ✅ Passed | $(cat test-results.json | jq '.stats.passed') |" >> $GITHUB_STEP_SUMMARY
+          echo "| ❌ Failed | $(cat test-results.json | jq '.stats.failed') |" >> $GITHUB_STEP_SUMMARY
+          echo "| ⏭️ Skipped | $(cat test-results.json | jq '.stats.skipped') |" >> $GITHUB_STEP_SUMMARY

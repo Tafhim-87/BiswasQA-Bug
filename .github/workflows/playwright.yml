@@ -1,0 +1,434 @@
+name: Playwright Tests - Biswas IT Firm
+
+on:
+  # Trigger on push to main and develop branches
+  push:
+    branches: [ main, develop, staging ]
+    # Optional: Only run when specific files change
+    paths:
+      - 'tests/**'
+      - 'fixtures/**'
+      - 'utils/**'
+      - 'playwright.config.js'
+      - 'package.json'
+      - 'package-lock.json'
+  
+  # Trigger on pull requests to main branch
+  pull_request:
+    branches: [ main, develop ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
+  
+  # Allow manual trigger from GitHub UI
+  workflow_dispatch:
+    inputs:
+      test_type:
+        description: 'Test type to run'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - smoke
+          - mobile
+          - bug01
+          - bug02
+          - bug03
+          - bug04
+          - bug05
+          - bug06
+          - bug07
+          - bug08
+          - bug09
+  
+  # Schedule: Run daily at 6:00 AM
+  schedule:
+    - cron: '0 6 * * *'
+  
+  # Run on release creation
+  release:
+    types: [ published ]
+
+# Environment variables
+env:
+  NODE_VERSION: '18'
+  PLAYWRIGHT_VERSION: '1.61.1'
+  BASE_URL: 'https://biswasitfirm.com'
+
+# Jobs definition
+jobs:
+  # JOB 1: Run tests on Linux with different browsers
+  test-linux:
+    name: 🐧 Test on Linux (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    
+    strategy:
+      fail-fast: false  # Don't stop other tests if one fails
+      matrix:
+        browser: [chromium, firefox, webkit]
+        # Exclude webkit for faster runs on PRs
+        # exclude:
+        #   - browser: webkit
+        #     if: github.event_name == 'pull_request'
+    
+    steps:
+      # Step 1: Checkout code
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      # Step 2: Setup Node.js
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+      
+      # Step 3: Install dependencies
+      - name: 📦 Install dependencies
+        run: npm ci
+        # npm ci is faster and more reliable for CI
+      
+      # Step 4: Install Playwright browsers
+      - name: 🎭 Install Playwright browsers
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      
+      # Step 5: Run tests
+      - name: 🧪 Run Playwright tests
+        run: npx playwright test --project=${{ matrix.browser }}
+        continue-on-error: false
+        env:
+          CI: 'true'
+          HEADLESS: 'true'
+      
+      # Step 6: Upload test results
+      - name: 📤 Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()  # Upload even if tests fail
+        with:
+          name: playwright-report-linux-${{ matrix.browser }}
+          path: |
+            playwright-report/
+            test-results/
+            test-results.json
+          retention-days: 30
+      
+      # Step 7: Upload screenshots on failure
+      - name: 📸 Upload screenshots
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: screenshots-linux-${{ matrix.browser }}
+          path: test-results/**/*.png
+          retention-days: 14
+      
+      # Step 8: Upload videos on failure
+      - name: 🎬 Upload videos
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: videos-linux-${{ matrix.browser }}
+          path: test-results/**/*.webm
+          retention-days: 14
+
+  # JOB 2: Run tests on Windows
+  test-windows:
+    name: 🪟 Test on Windows (chromium)
+    runs-on: windows-latest
+    needs: test-linux  # Optional: depends on Linux tests
+    if: always()  # Run even if Linux tests fail
+    
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: 📦 Install dependencies
+        run: npm ci
+      
+      - name: 🎭 Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      
+      - name: 🧪 Run Playwright tests
+        run: npx playwright test --project=chromium
+        env:
+          CI: 'true'
+      
+      - name: 📤 Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-windows
+          path: playwright-report/
+          retention-days: 30
+
+  # JOB 3: Run tests on macOS
+  test-macos:
+    name: 🍎 Test on macOS (chromium)
+    runs-on: macos-latest
+    needs: test-linux
+    if: always()
+    
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: 📦 Install dependencies
+        run: npm ci
+      
+      - name: 🎭 Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      
+      - name: 🧪 Run Playwright tests
+        run: npx playwright test --project=chromium
+        env:
+          CI: 'true'
+      
+      - name: 📤 Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-macos
+          path: playwright-report/
+          retention-days: 30
+
+  # JOB 4: Run mobile tests
+  test-mobile:
+    name: 📱 Test on Mobile (Chrome + Safari)
+    runs-on: ubuntu-latest
+    needs: test-linux
+    
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: 📦 Install dependencies
+        run: npm ci
+      
+      - name: 🎭 Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      
+      - name: 📱 Run mobile tests
+        run: npm run test:mobile
+        env:
+          CI: 'true'
+      
+      - name: 📤 Upload mobile test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-mobile
+          path: playwright-report/
+          retention-days: 30
+
+  # JOB 5: Run smoke tests (fast checks)
+  test-smoke:
+    name: 🔥 Smoke Tests
+    runs-on: ubuntu-latest
+    needs: test-linux
+    
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: 📦 Install dependencies
+        run: npm ci
+      
+      - name: 🎭 Install Playwright browsers
+        run: npx playwright install chromium
+      
+      - name: 🔥 Run smoke tests
+        run: npm run test:smoke
+        env:
+          CI: 'true'
+      
+      - name: 📤 Upload smoke test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-smoke
+          path: playwright-report/
+          retention-days: 14
+
+  # JOB 6: Run specific bug test (manual trigger)
+  test-specific-bug:
+    name: 🐛 Test Bug ${{ github.event.inputs.test_type || 'all' }}
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: 📦 Install dependencies
+        run: npm ci
+      
+      - name: 🎭 Install Playwright browsers
+        run: npx playwright install chromium
+      
+      - name: 🐛 Run specific test
+        run: |
+          if [ "${{ github.event.inputs.test_type }}" == "all" ]; then
+            npm test
+          elif [ "${{ github.event.inputs.test_type }}" == "smoke" ]; then
+            npm run test:smoke
+          elif [ "${{ github.event.inputs.test_type }}" == "mobile" ]; then
+            npm run test:mobile
+          else
+            npm run test:${{ github.event.inputs.test_type }}
+          fi
+        env:
+          CI: 'true'
+      
+      - name: 📤 Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ github.event.inputs.test_type }}
+          path: playwright-report/
+          retention-days: 30
+
+  # JOB 7: Performance test (check page load times)
+  test-performance:
+    name: ⚡ Performance Tests
+    runs-on: ubuntu-latest
+    needs: test-linux
+    
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: 🔧 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: 📦 Install dependencies
+        run: npm ci
+      
+      - name: 🎭 Install Playwright browsers
+        run: npx playwright install chromium
+      
+      - name: ⚡ Run performance tests
+        run: npm run test:bug07
+        env:
+          CI: 'true'
+      
+      - name: 📊 Extract performance metrics
+        run: |
+          echo "## ⚡ Performance Results" >> $GITHUB_STEP_SUMMARY
+          echo "Consultation page load time: $(cat test-results.json | jq '.suites[].specs[].tests[].results[].duration' | head -1)ms" >> $GITHUB_STEP_SUMMARY
+      
+      - name: 📤 Upload performance results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-report
+          path: test-results.json
+          retention-days: 30
+
+  # JOB 8: Notify Slack on failure
+  notify-slack:
+    name: 📢 Slack Notification
+    runs-on: ubuntu-latest
+    needs: [test-linux, test-windows, test-macos, test-mobile]
+    if: failure() && github.ref == 'refs/heads/main'
+    
+    steps:
+      - name: 📢 Send Slack notification
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          channel-id: '#test-alerts'
+          slack-message: |
+            🚨 *Playwright Tests Failed!*
+            *Repository:* ${{ github.repository }}
+            *Branch:* ${{ github.ref_name }}
+            *Commit:* ${{ github.sha }}
+            *Author:* ${{ github.actor }}
+            *View Results:* ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+
+  # JOB 9: Send email report (optional)
+  send-email:
+    name: 📧 Email Report
+    runs-on: ubuntu-latest
+    needs: [test-linux, test-windows, test-macos, test-mobile]
+    if: always() && github.ref == 'refs/heads/main'
+    steps:
+      - name: 📧 Send email report
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          username: ${{secrets.MAIL_USERNAME}}
+          password: ${{secrets.MAIL_PASSWORD}}
+          subject: Playwright Test Results - ${{ github.repository }}
+          to: qa-team@biswasitfirm.com
+          from: GitHub Actions
+          body: |
+            Test Results for ${{ github.repository }}
+            Branch: ${{ github.ref_name }}
+            Commit: ${{ github.sha }}
+            Status: ${{ job.status }}
+            View Results: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+  # JOB 10: Create GitHub Issue on failure
+  create-issue:
+    name: 🐛 Create GitHub Issue
+    runs-on: ubuntu-latest
+    needs: test-linux
+    if: failure() && github.event_name == 'schedule'
+    
+    steps:
+      - name: 🐛 Create issue on failure
+        uses: dacbd/create-issue-action@v1
+        with:
+          token: ${{ github.token }}
+          title: '🚨 Daily Scheduled Tests Failed - ${{ github.run_id }}'
+          body: |
+            ## ❌ Scheduled Tests Failed
+            
+            The daily automated tests have failed.
+            
+            **Date:** ${{ github.event.schedule }}
+            **Workflow:** ${{ github.workflow }}
+            **Run ID:** ${{ github.run_id }}
+            **Run URL:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            
+            ### ❗ Action Required
+            Please check the test results and fix the failures as soon as possible.
+            
+            ### 📊 Recent Test History
+            Check the Actions tab for more details.
+          labels: |
+            bug
+            automated-test
+            high-priority
+          assignees: |
+            username1
+            username2

@@ -1,0 +1,52 @@
+{
+  "name": "website-automation",
+  "version": "1.0.0",
+  "description": "Automated testing suite for Biswas IT Firm website - 9 bug fixes validation",
+  "main": "index.js",
+  "scripts": {
+    "test": "npx playwright test",
+    "test:headed": "npx playwright test --headed",
+    "test:debug": "npx playwright test --debug",
+    "test:ui": "npx playwright test --ui",
+    "test:bug01": "npx playwright test tests/bug-01-social-buttons.spec.js",
+    "test:bug02": "npx playwright test tests/bug-02-footer-links.spec.js",
+    "test:bug03": "npx playwright test tests/bug-03-portfolio-buttons.spec.js",
+    "test:bug04": "npx playwright test tests/bug-04-digital-marketing-images.spec.js",
+    "test:bug05": "npx playwright test tests/bug-05-video-carousel.spec.js",
+    "test:bug06": "npx playwright test tests/bug-06-content-writing-images.spec.js",
+    "test:bug07": "npx playwright test tests/bug-07-consultation-performance.spec.js",
+    "test:bug08": "npx playwright test tests/bug-08-mobile-navigation.spec.js",
+    "test:bug09": "npx playwright test tests/bug-09-mobile-headings.spec.js",
+    "test:smoke": "npx playwright test --grep @smoke",
+    "test:regression": "npx playwright test --grep @regression",
+    "report": "npx playwright show-report",
+    "report:open": "npx playwright show-report",
+    "install:browsers": "npx playwright install",
+    "install:browsers:with-deps": "npx playwright install --with-deps",
+    "codegen": "npx playwright codegen https://biswasitfirm.com",
+    "test:parallel": "npx playwright test --workers=4",
+    "test:chromium": "npx playwright test --project=chromium",
+    "test:firefox": "npx playwright test --project=firefox",
+    "test:webkit": "npx playwright test --project=webkit",
+    "test:mobile": "npx playwright test --project=mobile-chrome --project=mobile-safari",
+    "test:all": "npm run test",
+    "prep": "npm install && npx playwright install",
+    "clean": "rm -rf test-results playwright-report test-results.json",
+    "clean:win": "rmdir /s /q test-results playwright-report test-results.json"
+  },
+  "keywords": [
+    "playwright",
+    "automation",
+    "testing",
+    "biswasit",
+    "ui-testing",
+    "e2e"
+  ],
+  "author": "Biswas IT Firm QA Team",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.61.1",
+    "@types/node": "^26.1.1"
+  }
+}
